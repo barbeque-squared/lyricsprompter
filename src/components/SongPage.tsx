@@ -42,9 +42,13 @@ export const SongPage = (props: {
                     echoCancellation: false,
                     noiseSuppression: false,
                     autoGainControl: false,
+                    channelCount: 1,
                 },
             }).then((stream) => {
-                mediaRecorder = new MediaRecorder(stream)
+                mediaRecorder = new MediaRecorder(stream, {
+                    mimeType: 'audio/webm; codecs=opus',
+                    audioBitsPerSecond: 192000,
+                })
                 mediaRecorder.addEventListener('dataavailable', ondataavailable)
             }).catch((err) => {
                 console.error(err)
