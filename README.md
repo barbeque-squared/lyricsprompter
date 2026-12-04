@@ -80,3 +80,7 @@ No error checking is done on this.
 ## Monitor / Audience mode
 `Enter monitor mode` will put the display into a mode where only the current lyrics are shown and nothing else.
 A message can be shown on all monitor mode windows by creating a `public/audience-banner.txt` file.
+
+## Recording
+`Start recording` will record from a microphone.
+At the end of every song, it will download a file that happens to be exactly as long as your instrumental track.

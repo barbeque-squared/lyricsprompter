@@ -14,6 +14,7 @@ const App: Component = () => {
   const [currentSong, setCurrentSong] = createSignal<Song | null>(null)
   const [audioState, setAudioState] = createSignal<AudioState>('pause')
   const [isMonitor, setIsMonitor] = createSignal<boolean>(false)
+  const [shouldRecord, setShouldRecord] = createSignal<boolean>(false)
   // separate because fetching from here is much easier
   const [currentLyrics, setCurrentLyrics] = createSignal<string | null>(null)
   const [nextPlaylistId, setNextPlaylistId] = createSignal<string | null>(info.playlist.length > 0 ? info.playlist[0] : null)
@@ -91,6 +92,10 @@ const App: Component = () => {
     }
   }
 
+  function toggleRecording() {
+    setShouldRecord(!shouldRecord())
+  }
+
   return (
     <div class={styles.App}>
       {!isMonitor() && (
@@ -130,6 +135,7 @@ const App: Component = () => {
           )}
           <footer>
             <p><a onclick={() => enableMonitor()}>Enter monitor mode</a></p>
+            <p><a onclick={() => toggleRecording()}>{shouldRecord() ? 'Stop' : 'Start'} recording</a></p>
             Source: <a href="https://github.com/barbeque-squared/lyricsprompter">https://github.com/barbeque-squared/lyricsprompter</a>
           </footer>
         </div>
@@ -146,6 +152,7 @@ const App: Component = () => {
             state={audioState()}
             setAudioState={setAudioState}
             isMonitor={isMonitor()}
+            shouldRecord={shouldRecord()}
             audienceBanner={info.audienceBanner}
           />
         )}

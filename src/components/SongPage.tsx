@@ -11,6 +11,7 @@ export const SongPage = (props: {
     state: AudioState,
     setAudioState: Setter<AudioState>,
     isMonitor: boolean,
+    shouldRecord: boolean,
     audienceBanner: string,
  }) => {
     const bc = new BroadcastChannel('lyricsprompter')
@@ -20,14 +21,42 @@ export const SongPage = (props: {
     // we need the audiodiv for seeking
     let audiodiv!: HTMLDivElement | undefined
     let audioelem!: HTMLAudioElement | undefined
+    let mediaRecorder: MediaRecorder | undefined = undefined
+    let recordedChunks: Blob[] = []
 
     createEffect(() => {
         if (props.state === 'play') {
+            recordedChunks = []
+            mediaRecorder?.start()
             audioelem?.play()
         } else {
             audioelem?.pause()
         }
-    })
+    }, [props.state])
+
+    createEffect(() => {
+        if (props.shouldRecord) {
+            // trigger popup to allow audio capture
+            navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                },
+            }).then((stream) => {
+                mediaRecorder = new MediaRecorder(stream)
+                mediaRecorder.addEventListener('dataavailable', ondataavailable)
+            }).catch((err) => {
+                console.error(err)
+                window.alert('Something went wrong with recording, check console for errors')
+            })
+        } else {
+            mediaRecorder?.removeEventListener('dataavailable', ondataavailable)
+            mediaRecorder?.stop()
+            mediaRecorder = undefined
+            recordedChunks = []
+        }
+    }, [props.shouldRecord])
 
     bc.onmessage = (event) => {
         if (props.isMonitor && event.data.type === 'timeupdate') {
@@ -37,6 +66,18 @@ export const SongPage = (props: {
                 setCurrentLyricsInfoIndex(newIndex)
             }
         }
+    }
+
+    function ondataavailable(e: BlobEvent) {
+        recordedChunks.push(e.data)
+        const blob = new Blob(recordedChunks, { type: 'audio/webm; codecs=opus'})
+        const blobURL = URL.createObjectURL(blob)
+        // a never-added a element so that we can customize the filename
+        const blobLink = document.createElement('a')
+        blobLink.href = blobURL
+        blobLink.download = filenameForDownload()
+        // this triggers the download
+        blobLink.click()
     }
 
     // always have an empty element at the beginning
@@ -97,6 +138,19 @@ export const SongPage = (props: {
         if (newIndex > -1 && newIndex !== currentLyricsInfoIndex()) {
             setCurrentLyricsInfoIndex(newIndex)
         }
+    }
+
+    function filenameForDownload() {
+        const title = props.song.title.toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll(' ', '-')
+        const now = Temporal.Now
+        const nowString = `${now.plainDateISO().toString().replaceAll('-', '')}-${now.plainTimeISO().toString().replaceAll(':', '')}`
+        return `${props.song.id}-${title}-${nowString}.opus`
+    }
+
+    function maybeSaveRecording() {
+        mediaRecorder?.pause()
+        // this triggers the ondataavailable
+        mediaRecorder?.requestData()
     }
 
     function relevantLyrics(): string {
@@ -212,7 +266,7 @@ export const SongPage = (props: {
             {!props.isMonitor && (
                 <>
                     <div class={styles.Audio} on:click={seek} ref={audiodiv}>
-                        <audio src={props.song.audio} onTimeUpdate={onTimeUpdate} onDurationChange={onDurationChange} ref={audioelem} />
+                        <audio src={props.song.audio} onTimeUpdate={onTimeUpdate} onDurationChange={onDurationChange} onEnded={maybeSaveRecording} ref={audioelem} />
                         <TimeBar lyricsInfo={lyricsInfo} duration={duration()} currentTime={currentTime()} />
                     </div>
                     <div class={styles.Time} onclick={togglePlayPause} >{formatTime(currentTime())} / {formatTime(duration())}</div>
